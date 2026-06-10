@@ -1,0 +1,638 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HTML Preview — Live HTML/CSS Editor | DevTool Box</title>
+<meta name="description" content="Live HTML/CSS editor with instant preview, console output, and export. A minimal CodePen-like tool that runs entirely in your browser.">
+<meta property="og:title" content="HTML Preview — Live HTML/CSS Editor">
+<meta property="og:description" content="Live HTML/CSS editor with instant preview, console output, and export. Runs entirely in your browser.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://html-preview.pages.dev/og.png">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>👁️</text></svg>">
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; overflow: hidden; }
+body {
+  background: #0a0a0a;
+  color: #e5e7eb;
+  font-family: system-ui, -apple-system, sans-serif;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ── Top Bar ── */
+.top-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  background: #111827;
+  border-bottom: 1px solid #1f2937;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+}
+.top-bar h1 {
+  font-size: 16px;
+  font-weight: 600;
+  color: #e5e7eb;
+  margin-right: auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.top-bar h1 span { color: #22c55e; }
+.btn {
+  padding: 6px 14px;
+  border-radius: 8px;
+  border: 1px solid #1f2937;
+  background: #1f2937;
+  color: #e5e7eb;
+  font-size: 13px;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.btn:hover { background: #374151; border-color: #374151; }
+.btn.primary { background: #22c55e; color: #0a0a0a; border-color: #22c55e; font-weight: 600; }
+.btn.primary:hover { background: #16a34a; border-color: #16a34a; }
+.toggle-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: #9ca3af;
+}
+.toggle {
+  position: relative;
+  width: 36px;
+  height: 20px;
+  appearance: none;
+  -webkit-appearance: none;
+  background: #374151;
+  border-radius: 10px;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+.toggle::before {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  background: #9ca3af;
+  border-radius: 50%;
+  transition: transform 0.2s, background 0.2s;
+}
+.toggle:checked { background: #22c55e; }
+.toggle:checked::before { transform: translateX(16px); background: #fff; }
+.sep { width: 1px; height: 24px; background: #1f2937; }
+
+/* ── Main Area ── */
+.main-area {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+}
+.main-area.vertical { flex-direction: column; }
+
+/* ── Editor Panel ── */
+.editor-panel {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.editor-panel .label {
+  padding: 4px 12px;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #9ca3af;
+  background: #111827;
+  border-bottom: 1px solid #1f2937;
+  flex-shrink: 0;
+}
+.editor-wrap {
+  flex: 1;
+  display: flex;
+  overflow: hidden;
+  position: relative;
+}
+.line-numbers {
+  width: 44px;
+  padding: 10px 8px 10px 0;
+  text-align: right;
+  font-family: 'SF Mono', 'Cascadia Code', 'Fira Code', Consolas, monospace;
+  font-size: 13px;
+  line-height: 1.6;
+  color: #4b5563;
+  background: #0a0a0a;
+  overflow: hidden;
+  user-select: none;
+  flex-shrink: 0;
+  counter-reset: line;
+}
+.line-numbers .ln {
+  counter-increment: line;
+}
+.line-numbers .ln::before {
+  content: counter(line);
+}
+#editor {
+  flex: 1;
+  padding: 10px;
+  background: #0a0a0a;
+  color: #e5e7eb;
+  border: none;
+  outline: none;
+  resize: none;
+  font-family: 'SF Mono', 'Cascadia Code', 'Fira Code', Consolas, monospace;
+  font-size: 13px;
+  line-height: 1.6;
+  tab-size: 2;
+  white-space: pre;
+  overflow: auto;
+}
+#editor::selection { background: rgba(34, 197, 94, 0.25); }
+
+/* ── Resizer ── */
+.resizer {
+  flex-shrink: 0;
+  background: #1f2937;
+  transition: background 0.15s;
+}
+.resizer:hover, .resizer.active { background: #22c55e; }
+.resizer.h { width: 4px; cursor: col-resize; }
+.resizer.v { height: 4px; cursor: row-resize; }
+
+/* ── Preview Panel ── */
+.preview-panel {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.preview-panel .label {
+  padding: 4px 12px;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #9ca3af;
+  background: #111827;
+  border-bottom: 1px solid #1f2937;
+  flex-shrink: 0;
+}
+#preview {
+  flex: 1;
+  border: none;
+  background: #fff;
+  width: 100%;
+}
+
+/* ── Console Panel ── */
+.console-panel {
+  height: 140px;
+  background: #111827;
+  border-top: 1px solid #1f2937;
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+}
+.console-header {
+  display: flex;
+  align-items: center;
+  padding: 4px 12px;
+  gap: 8px;
+  border-bottom: 1px solid #1f2937;
+  flex-shrink: 0;
+}
+.console-header .label {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #9ca3af;
+}
+.console-header .badge {
+  font-size: 11px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: #1f2937;
+  color: #9ca3af;
+}
+.console-header .btn { padding: 2px 8px; font-size: 11px; margin-left: auto; }
+.console-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 6px 12px;
+  font-family: 'SF Mono', 'Cascadia Code', 'Fira Code', Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.console-body .msg {
+  padding: 2px 0;
+  border-bottom: 1px solid rgba(31, 41, 55, 0.5);
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+}
+.console-body .msg .time { color: #4b5563; flex-shrink: 0; font-size: 11px; margin-top: 1px; }
+.console-body .msg.log .txt { color: #e5e7eb; }
+.console-body .msg.warn .txt { color: #fbbf24; }
+.console-body .msg.warn { background: rgba(251, 191, 36, 0.05); }
+.console-body .msg.error .txt { color: #f87171; }
+.console-body .msg.error { background: rgba(248, 113, 113, 0.05); }
+.console-body .msg.info .txt { color: #60a5fa; }
+.console-body .msg.info { background: rgba(96, 165, 250, 0.05); }
+.console-body .msg .copy-msg {
+  opacity: 0;
+  cursor: pointer;
+  color: #9ca3af;
+  font-size: 11px;
+  margin-left: auto;
+  flex-shrink: 0;
+  padding: 0 4px;
+  transition: opacity 0.15s;
+}
+.console-body .msg:hover .copy-msg { opacity: 1; }
+.console-body .msg .copy-msg:hover { color: #22c55e; }
+.empty-console {
+  color: #4b5563;
+  font-style: italic;
+  padding: 20px 0;
+  text-align: center;
+}
+
+/* ── Scrollbar ── */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #374151; border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: #4b5563; }
+
+/* ── Toast ── */
+.toast {
+  position: fixed;
+  bottom: 20px;
+  right: 20px;
+  background: #22c55e;
+  color: #0a0a0a;
+  padding: 8px 16px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  opacity: 0;
+  transform: translateY(8px);
+  transition: opacity 0.2s, transform 0.2s;
+  pointer-events: none;
+  z-index: 999;
+}
+.toast.show { opacity: 1; transform: translateY(0); }
+</style>
+</head>
+<body>
+
+<!-- Top Bar -->
+<div class="top-bar">
+  <h1><span>▶</span> HTML Preview</h1>
+  <button class="btn primary" id="runBtn" title="Run (Ctrl+Enter)">▶ Run</button>
+  <div class="toggle-wrap">
+    <input type="checkbox" class="toggle" id="autoRun" checked>
+    <label for="autoRun">Auto-run</label>
+  </div>
+  <div class="sep"></div>
+  <button class="btn" id="clearBtn" title="Clear editor">✕ Clear</button>
+  <button class="btn" id="layoutBtn" title="Toggle layout">▦ Layout</button>
+  <button class="btn" id="exportBtn" title="Export HTML file">↓ Export</button>
+</div>
+
+<!-- Main Area -->
+<div class="main-area" id="mainArea">
+  <!-- Editor -->
+  <div class="editor-panel" id="editorPanel">
+    <div class="label">Editor</div>
+    <div class="editor-wrap">
+      <div class="line-numbers" id="lineNumbers"></div>
+      <textarea id="editor" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off"></textarea>
+    </div>
+  </div>
+
+  <!-- Resizer -->
+  <div class="resizer h" id="resizer"></div>
+
+  <!-- Preview -->
+  <div class="preview-panel" id="previewPanel">
+    <div class="label">Preview</div>
+    <iframe id="preview" sandbox="allow-scripts"></iframe>
+  </div>
+</div>
+
+<!-- Console -->
+<div class="console-panel" id="consolePanel">
+  <div class="console-header">
+    <span class="label">Console</span>
+    <span class="badge" id="msgCount">0</span>
+    <button class="btn" id="clearConsole">Clear</button>
+  </div>
+  <div class="console-body" id="consoleBody">
+    <div class="empty-console">Console output will appear here…</div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script>
+(function() {
+  // ── Elements ──
+  const editor = document.getElementById('editor');
+  const lineNums = document.getElementById('lineNumbers');
+  const preview = document.getElementById('preview');
+  const runBtn = document.getElementById('runBtn');
+  const autoRun = document.getElementById('autoRun');
+  const clearBtn = document.getElementById('clearBtn');
+  const layoutBtn = document.getElementById('layoutBtn');
+  const exportBtn = document.getElementById('exportBtn');
+  const mainArea = document.getElementById('mainArea');
+  const resizer = document.getElementById('resizer');
+  const consoleBody = document.getElementById('consoleBody');
+  const msgCount = document.getElementById('msgCount');
+  const clearConsole = document.getElementById('clearConsole');
+  const toast = document.getElementById('toast');
+
+  let isVertical = false;
+  let debounceTimer = null;
+  let messageCount = 0;
+
+  // ── Default Template ──
+  const DEFAULT_CODE = `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>My Page</title>
+  <style>
+    body {
+      font-family: system-ui, sans-serif;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      margin: 0;
+      background: #0f172a;
+      color: #e2e8f0;
+    }
+    .card {
+      background: #1e293b;
+      padding: 2rem 3rem;
+      border-radius: 12px;
+      text-align: center;
+      box-shadow: 0 4px 24px rgba(0,0,0,0.3);
+    }
+    h1 { color: #22c55e; margin-bottom: 0.5rem; }
+    p { color: #94a3b8; }
+    button {
+      margin-top: 1rem;
+      padding: 8px 20px;
+      border: none;
+      border-radius: 8px;
+      background: #22c55e;
+      color: #0f172a;
+      font-weight: 600;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Hello, World!</h1>
+    <p>Edit this code and see live changes.</p>
+    <button onclick="greet()">Click Me</button>
+  </div>
+  <script>
+    function greet() {
+      console.log("Button clicked! 🎉");
+      console.warn("This is a warning example");
+      console.error("This is an error example");
+      const el = document.querySelector('h1');
+      el.textContent = "It works! " + new Date().toLocaleTimeString();
+    }
+    console.log("Page loaded successfully");
+  <\/script>
+</body>
+</html>`;
+
+  // ── Console Interceptor Script ──
+  const CONSOLE_INTERCEPT = `<script>
+(function(){
+  var _l=console.log,_w=console.warn,_e=console.error,_i=console.info;
+  function s(t,a){parent.postMessage({type:'__console__',level:t,args:Array.from(a).map(function(v){
+    try{return typeof v==='object'?JSON.stringify(v,null,2):String(v)}catch(e){return String(v)}
+  })},'*')}
+  console.log=function(){s('log',arguments);_l.apply(console,arguments)};
+  console.warn=function(){s('warn',arguments);_w.apply(console,arguments)};
+  console.error=function(){s('error',arguments);_e.apply(console,arguments)};
+  console.info=function(){s('info',arguments);_i.apply(console,arguments)};
+  window.onerror=function(m,u,l){s('error',['Error: '+m+' (line '+l+')'])};
+})();
+<\/script>`;
+
+  // ── Line Numbers ──
+  function updateLineNumbers() {
+    const lines = editor.value.split('\n').length;
+    let html = '';
+    for (let i = 0; i < lines; i++) {
+      html += '<div class="ln"></div>';
+    }
+    lineNums.innerHTML = html;
+  }
+
+  function syncScroll() {
+    lineNums.scrollTop = editor.scrollTop;
+  }
+
+  // ── Console Messages ──
+  function addConsoleMessage(level, args) {
+    const empty = consoleBody.querySelector('.empty-console');
+    if (empty) empty.remove();
+
+    const now = new Date();
+    const time = now.toLocaleTimeString('en-US', { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    const text = args.join(' ');
+
+    const msg = document.createElement('div');
+    msg.className = 'msg ' + level;
+    msg.innerHTML = `<span class="time">${time}</span><span class="txt">${escapeHtml(text)}</span><span class="copy-msg" title="Copy">📋</span>`;
+
+    msg.querySelector('.copy-msg').addEventListener('click', function() {
+      copyText(text);
+    });
+
+    consoleBody.appendChild(msg);
+    consoleBody.scrollTop = consoleBody.scrollHeight;
+    messageCount++;
+    msgCount.textContent = messageCount;
+  }
+
+  function clearConsoleMessages() {
+    consoleBody.innerHTML = '<div class="empty-console">Console output will appear here…</div>';
+    messageCount = 0;
+    msgCount.textContent = '0';
+  }
+
+  function escapeHtml(str) {
+    const d = document.createElement('div');
+    d.textContent = str;
+    return d.innerHTML;
+  }
+
+  // ── Run Preview ──
+  function runPreview() {
+    let code = editor.value;
+
+    // Inject console interceptor before </head> or at the start
+    if (code.indexOf('</head>') !== -1) {
+      code = code.replace('</head>', CONSOLE_INTERCEPT + '\n</head>');
+    } else if (code.indexOf('<head>') !== -1) {
+      code = code.replace('<head>', '<head>\n' + CONSOLE_INTERCEPT);
+    } else {
+      code = CONSOLE_INTERCEPT + '\n' + code;
+    }
+
+    preview.srcdoc = code;
+  }
+
+  // ── Listen for console messages from iframe ──
+  window.addEventListener('message', function(e) {
+    if (e.data && e.data.type === '__console__') {
+      addConsoleMessage(e.data.level, e.data.args);
+    }
+  });
+
+  // ── Editor Events ──
+  editor.addEventListener('input', function() {
+    updateLineNumbers();
+    if (autoRun.checked) {
+      clearTimeout(debounceTimer);
+      debounceTimer = setTimeout(runPreview, 400);
+    }
+  });
+
+  editor.addEventListener('scroll', syncScroll);
+
+  // Tab key support
+  editor.addEventListener('keydown', function(e) {
+    if (e.key === 'Tab') {
+      e.preventDefault();
+      const start = this.selectionStart;
+      const end = this.selectionEnd;
+      this.value = this.value.substring(0, start) + '  ' + this.value.substring(end);
+      this.selectionStart = this.selectionEnd = start + 2;
+      this.dispatchEvent(new Event('input'));
+    }
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+      e.preventDefault();
+      runPreview();
+    }
+  });
+
+  // ── Button Events ──
+  runBtn.addEventListener('click', runPreview);
+
+  clearBtn.addEventListener('click', function() {
+    if (confirm('Clear the editor? This cannot be undone.')) {
+      editor.value = '';
+      updateLineNumbers();
+      preview.srcdoc = '';
+      clearConsoleMessages();
+    }
+  });
+
+  layoutBtn.addEventListener('click', function() {
+    isVertical = !isVertical;
+    mainArea.classList.toggle('vertical', isVertical);
+    resizer.className = 'resizer ' + (isVertical ? 'v' : 'h');
+    initResizer();
+  });
+
+  exportBtn.addEventListener('click', function() {
+    const code = editor.value;
+    const blob = new Blob([code], { type: 'text/html' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'page.html';
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast('HTML file exported!');
+  });
+
+  clearConsole.addEventListener('click', clearConsoleMessages);
+
+  // ── Toast ──
+  function showToast(msg) {
+    toast.textContent = msg;
+    toast.classList.add('show');
+    setTimeout(() => toast.classList.remove('show'), 2000);
+  }
+
+  // ── Copy ──
+  function copyText(text) {
+    navigator.clipboard.writeText(text).then(() => showToast('Copied!')).catch(() => {});
+  }
+
+  // ── Resizer Drag ──
+  function initResizer() {
+    let startPos, startSize;
+    const panel = isVertical ? document.getElementById('editorPanel') : document.getElementById('editorPanel');
+
+    function onMouseDown(e) {
+      const pos = isVertical ? e.clientY : e.clientX;
+      startPos = pos;
+      startSize = isVertical ? panel.offsetHeight : panel.offsetWidth;
+      resizer.classList.add('active');
+      document.addEventListener('mousemove', onMouseMove);
+      document.addEventListener('mouseup', onMouseUp);
+      document.body.style.cursor = isVertical ? 'row-resize' : 'col-resize';
+      document.body.style.userSelect = 'none';
+      e.preventDefault();
+    }
+
+    function onMouseMove(e) {
+      const pos = isVertical ? e.clientY : e.clientX;
+      const delta = pos - startPos;
+      const newSize = startSize + delta;
+      if (newSize > 100) {
+        panel.style.flex = 'none';
+        if (isVertical) {
+          panel.style.height = newSize + 'px';
+        } else {
+          panel.style.width = newSize + 'px';
+        }
+      }
+    }
+
+    function onMouseUp() {
+      resizer.classList.remove('active');
+      document.removeEventListener('mousemove', onMouseMove);
+      document.removeEventListener('mouseup', onMouseUp);
+      document.body.style.cursor = '';
+      document.body.style.userSelect = '';
+    }
+
+    resizer.onmousedown = onMouseDown;
+  }
+
+  // ── Init ──
+  editor.value = DEFAULT_CODE;
+  updateLineNumbers();
+  runPreview();
+  initResizer();
+})();
+</script>
+</body>
+</html>
